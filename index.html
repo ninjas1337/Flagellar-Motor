@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flagellar motor model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, precise like a lab plate
+   IDEA a molecular cutaway in the manner of a structural-biology illustration, labelled like an engineering drawing
+   PICTURE the motor drawn subunit by subunit at cryo-EM proportions, rotating, protons flowing, plus a top view of the gear contact
+   COLOUR water blue, membrane gold, cobalt rotor, orange stator, grey bushings, magenta protons, teal export
+   TYPE Space Grotesk 600 + Inter
+   LAYOUT laptop: cutaway left, controls and part sheet right; phone: title, cutaway, controls, sheet */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b0f1a);--ink:light-dark(#111522,#e9edf6);--mut:light-dark(#566074,#9aa3b8);
+--line:light-dark(#dde2ec,#262d3f);--panel:light-dark(#f2f4fa,#121828);
+--out:light-dark(#e4f0fb,#0d1828);--peri:light-dark(#f4f2f9,#131529);--cyto:light-dark(#fbf3e3,#18131c);
+--head:light-dark(#d6a647,#a07c3a);--tail:light-dark(#f6e6c2,#3b3122);--lps:light-dark(#c39ab6,#8e6683);--pg:light-dark(#86935f,#7f8a63);
+--fg:light-dark(#8fb0ff,#a3bcff);--fm:light-dark(#4a74ee,#7495ff);--fn:light-dark(#2747b8,#4f71ea);
+--ms:light-dark(#3559de,#6787ff);--rodc:light-dark(#2f50cc,#5f7ffa);--hook:light-dark(#5c84f2,#7c9cff);--fil:light-dark(#3e64e0,#6588ff);--lat:light-dark(#d3e0ff,#d0dcff);
+--mota:light-dark(#f07a2e,#ff9152);--motb:light-dark(#c4521b,#e2733d);--pgbd:light-dark(#f4a56c,#ffb581);
+--fix:light-dark(#8b93a5,#98a1b5);--exp:light-dark(#19a3a9,#3cc0c6);--flii:light-dark(#0d7680,#2c9ca5);
+--pr:light-dark(#e0157f,#ff5fb0);--chy:light-dark(#e0a106,#f2b730);
+--rot:light-dark(#1f47d6,#6d8bff);--rotl:light-dark(#6382ee,#9bb0ff);--rotp:light-dark(#dfe6fd,#1c2652);--stat:light-dark(#e2590f,#ff8d4f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:clamp(24px,3.4vw,32px);margin-bottom:12px}
+h3{font-size:20px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:12px}
+header p{color:var(--mut);margin-top:12px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding-top:12px}
+@media(min-width:860px){.stage{grid-template-columns:minmax(0,500px) minmax(0,1fr);align-items:start}.panel{position:sticky;top:16px}}
+figure{margin:0}
+.fig{position:relative;width:100%;aspect-ratio:.6;max-height:88vh}
+#cv{position:absolute;inset:0;width:100%;height:100%;border-radius:14px;touch-action:manipulation;display:block}
+#tv{display:block;width:100%;aspect-ratio:1;max-width:440px;margin:0 auto}
+figcaption{font-size:14px;color:var(--mut);margin-top:8px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.legend i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.panel{display:grid;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:500 15px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--mut)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--rot);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:inline-flex}.seg button{border-radius:0}.seg button:first-child{border-radius:10px 0 0 10px}.seg button:last-child{border-radius:0 10px 10px 0;margin-left:-1px}
+label.sp{display:grid;gap:4px;font-size:14px;color:var(--mut);width:100%}
+input[type=range]{width:100%;height:44px;accent-color:var(--rot)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:38px;padding:0 10px;font-size:14px}
+#iname{margin-bottom:4px}
+#imeta{font-size:14px;color:var(--mut);margin-bottom:10px}
+#imove{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:6px;margin-bottom:10px;background:var(--rotp);color:var(--rot)}
+#imove.fixed{background:color-mix(in srgb,var(--fix) 22%,transparent);color:var(--ink)}
+#imove.stat{background:color-mix(in srgb,var(--stat) 20%,transparent);color:var(--ink)}
+.src{font-size:13px;color:var(--mut);margin:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-items:start}
+@media(min-width:860px){.two{grid-template-columns:minmax(0,440px) minmax(0,1fr)}}
+.steps{padding-left:22px;margin:0 0 16px}.steps li{margin-bottom:8px}
+#stat{font-weight:500;margin-top:8px;font-size:15px;text-align:center}
+.alt{background:var(--panel)}
+.budget{display:grid;border-top:1px solid var(--line)}
+.budget div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:4px 16px;padding:10px 0;border-bottom:1px solid var(--line)}
+.budget b{font-weight:600}
+.budget span{font-variant-numeric:tabular-nums}
+.budget small{grid-column:1/-1;color:var(--mut);font-size:13px}
+@media(max-width:600px){.budget div{grid-template-columns:minmax(0,1fr)}}
+.sum{margin-top:16px}.sum p{font-variant-numeric:tabular-nums}
+.chain{padding-left:0;list-style:none;counter-reset:c;margin:0}
+.chain li{counter-increment:c;position:relative;padding:0 0 12px 40px}
+.chain li::before{content:counter(c);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);font:600 14px/26px Inter,sans-serif;text-align:center}
+.refs{font-size:14px;padding-left:20px;columns:2 380px;column-gap:40px}
+.refs li{margin-bottom:6px;break-inside:avoid}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:.28em;stroke-linejoin:round;font-family:Inter,sans-serif}
+.lab{fill:var(--ink);font-weight:500}
+.tvbg{fill:color-mix(in srgb,var(--tail) 70%,var(--bg));stroke:var(--head);stroke-width:2}
+.crT{fill:var(--rotp);stroke:var(--rot);stroke-width:1.5}
+.tooth{fill:var(--fg);stroke:var(--fn);stroke-width:1}.msT{fill:var(--ms)}.rodT{fill:var(--rodc)}.rodm{stroke:var(--rotp);stroke-width:3;stroke-linecap:round}
+.sbg{fill:color-mix(in srgb,var(--mota) 14%,transparent);stroke:var(--mota);stroke-width:1}
+.lobe{fill:var(--mota);stroke:var(--motb);stroke-width:1}.motb{fill:var(--motb)}.flash{fill:var(--pr)}.contact{fill:none;stroke:var(--ink);stroke-width:2}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>The flagellar motor, running</h1>
+<p>A cutaway of the proton-driven rotary motor of <i>E. coli</i>, drawn subunit by subunit at the proportions of the published cryo-EM structures. Tap any part, flip the switch between run and tumble, and follow protons and energy through the machine.</p>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap stage">
+<figure>
+<div class="fig"><canvas id="cv" role="img" aria-label="Cutaway side view of the bacterial flagellar motor crossing the outer membrane, cell wall and inner membrane. The rotor rings turn, protons flow down through the stators, and an inset shows the whole cell swimming."></canvas></div>
+<div class="legend">
+<span><i style="background:var(--fm)"></i>Rotor (turns)</span>
+<span><i style="background:var(--mota)"></i>Stator (engine)</span>
+<span><i style="background:var(--fix)"></i>Bushing (fixed)</span>
+<span><i style="background:var(--exp)"></i>Export machine</span>
+<span><i style="background:var(--pr)"></i>H⁺ proton</span>
+<span><i style="background:var(--chy)"></i>CheY-P</span>
+</div>
+<figcaption>Front half cut away so you see inside. Proportions follow cryo-EM maps of the <i>E. coli</i> and <i>Salmonella</i> basal body (scale bar 10 nm); subunits are simplified to beads. The filament is cut off at the top: in life it is about 10 µm long. Motion is slowed far below a real motor.</figcaption>
+</figure>
+
+<aside class="panel">
+<div class="box" style="display:grid;gap:12px">
+<div class="row">
+<button id="play" aria-pressed="false">Pause</button>
+<div class="seg" role="group" aria-label="Direction">
+<button id="run" aria-pressed="true">Run (CCW)</button>
+<button id="tum" aria-pressed="false">Tumble (CW)</button>
+</div>
+</div>
+<div class="row">
+<button id="tp" aria-pressed="true">Protons</button>
+<button id="te" aria-pressed="false">Energy path</button>
+</div>
+<label class="sp" for="spd"><span id="spdv"></span><input id="spd" type="range" min="0.03" max="0.4" step="0.01" value="0.12"></label>
+<div class="chips" id="chips" aria-label="Parts"></div>
+</div>
+<div class="box" aria-live="polite">
+<h2 id="iname"></h2>
+<div id="imeta"></div>
+<span id="imove"></span>
+<p id="itxt"></p>
+<p class="src" id="isrc"></p>
+</div>
+</aside>
+</div></main>
+
+<section class="band alt"><div class="wrap two">
+<figure>
+<svg id="tv" viewBox="0 0 400 400" role="img" aria-label="Top view from outside the cell: eleven stator units, each a ring of five MotA turning around two MotB, meshing with the FliG teeth on the C-ring"></svg>
+<div id="stat"></div>
+<figcaption style="text-align:center">Top view, looking down the filament from outside the cell. Magenta flashes are protons passing through a stator.</figcaption>
+</figure>
+<div>
+<h2>How a proton becomes a push</h2>
+<p>Cryo-EM structures from 2020 showed that each stator is itself a tiny motor: a ring of five MotA turning around a fixed pair of MotB. One proton drives one step:</p>
+<ol class="steps">
+<li><b>Enter.</b> A proton from the periplasm enters the stator channel and binds Asp32 on one MotB.</li>
+<li><b>Turn.</b> With that charge neutralised, the MotA ring rotates about 36° around the MotB pair.</li>
+<li><b>Push.</b> Charged residues on MotA's cytoplasmic edge push and pull the FliG tooth they touch. The force is electrostatic, not magnetic.</li>
+<li><b>Leave.</b> The proton exits into the cytoplasm and the next one binds. About ten protons turn MotA once.</li>
+</ol>
+<h3 style="margin-bottom:8px">The switch is a gear trick</h3>
+<p>MotA always turns the same way. Two gears meshing externally turn in opposite directions, while a gear meshing inside a ring gear turns the same way. When CheY-P binds, the C-ring widens and FliG grips the far side of MotA instead of the near side, so the rotor reverses without the engine changing direction. Flip the switch above and watch the contact rings move.</p>
+<p class="src">Santiveri et al. 2020; Deme et al. 2020; Zhou, Lloyd &amp; Blair 1998; Chang et al. 2020; Carroll et al. 2020. This is the leading current model and is still being tested.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+<div>
+<h2>Follow the energy</h2>
+<p style="color:var(--mut)">Turn on Energy path to see these six stages numbered on the cutaway.</p>
+<ol class="chain">
+<li><b>Gradient.</b> Respiration pumps protons out of the cell, leaving the outside proton-rich and positive: a proton motive force of roughly 150 to 200 mV across the inner membrane.</li>
+<li><b>Channel.</b> Protons flow back in through the stator, past Asp32 on MotB. A plug in MotB keeps idle stators closed so they don't drain the gradient.</li>
+<li><b>Stator.</b> Each proton lets the MotA ring step about 36°.</li>
+<li><b>Gear contact.</b> MotA pushes FliG electrostatically and the C-ring and MS-ring turn as one rotor.</li>
+<li><b>Drive train.</b> The rod carries torque through the bushings, and the hook bends it round like a universal joint.</li>
+<li><b>Propeller.</b> The helical filament screws through the water and pushes the cell forward.</li>
+</ol>
+</div>
+<div>
+<h2>Energy budget</h2>
+<div class="budget">
+<div><b>Proton motive force</b><span>about −150 to −200 mV</span><small>Berg 2003</small></div>
+<div><b>Energy per proton</b><span>24 to 32 pN·nm, about 6 to 8 kT</span><small>e × Δp; thermal energy kT ≈ 4.1 pN·nm at 25 °C</small></div>
+<div><b>Protons per revolution</b><span>about 1,200</span><small>Meister, Lowe &amp; Berg 1987 (measured in <i>Streptococcus</i>)</small></div>
+<div><b>Steps per revolution</b><span>26</span><small>Sowa et al. 2005</small></div>
+<div><b>Stall torque</b><span>about 1,300 to 4,500 pN·nm</span><small>depends on method; Reid et al. 2006; Berg 2003</small></div>
+<div><b>Top speed</b><span>~300 Hz (H⁺) · ~1,700 Hz (Na⁺)</span><small><i>E. coli</i>: Chen &amp; Berg 2000; <i>Vibrio</i>: Magariyama et al. 1994</small></div>
+<div><b>Stator units</b><span>up to about 11, swapped in and out</span><small>Reid et al. 2006; Leake et al. 2006; Lele, Hosu &amp; Berg 2013</small></div>
+</div>
+<div class="box sum">
+<h3 style="margin-bottom:8px">How efficient is it?</h3>
+<p>Energy in per turn at −150 mV: 1,200 × 24 pN·nm ≈ 29,000 pN·nm.</p>
+<p>Work out at stall is 2π × torque. With 4,500 pN·nm that's ≈ 28,000 pN·nm, close to 100%, which is Berg's estimate. With 1,300 pN·nm it's ≈ 8,200 pN·nm, about 28%.</p>
+<p class="src" style="margin:0">The answer depends on which torque measurement you trust, and the proton count comes from a different species. Near stall the motor is clearly very efficient; the exact number is still debated.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>Sources</h2>
+<ol class="refs">
+<li>Berg HC (2003) The rotary motor of bacterial flagella. <i>Annu. Rev. Biochem.</i> 72:19–54.</li>
+<li>Meister M, Lowe G, Berg HC (1987) The proton flux through the bacterial flagellar motor. <i>Cell</i> 49:643–650.</li>
+<li>Santiveri M et al. (2020) Structure and function of stator units of the bacterial flagellar motor. <i>Cell</i> 183:244–257.</li>
+<li>Deme JC et al. (2020) Structures of the stator complex that drives rotation of the bacterial flagellum. <i>Nat. Microbiol.</i> 5:1553–1564.</li>
+<li>Zhou J, Lloyd SA, Blair DF (1998) Electrostatic interactions between rotor and stator in the bacterial flagellar motor. <i>PNAS</i> 95:6436–6441.</li>
+<li>Zhou J et al. (1998) Function of protonatable residues in the flagellar motor of <i>E. coli</i>: a critical role for Asp32 of MotB. <i>J. Bacteriol.</i> 180:2729–2735.</li>
+<li>Hosking ER et al. (2006) The <i>Escherichia coli</i> MotAB proton channel unplugged. <i>J. Mol. Biol.</i> 364:921–937.</li>
+<li>Sowa Y et al. (2005) Direct observation of steps in rotation of the bacterial flagellar motor. <i>Nature</i> 437:916–919.</li>
+<li>Reid SW et al. (2006) The maximum number of torque-generating units in the flagellar motor of <i>E. coli</i> is at least 11. <i>PNAS</i> 103:8066–8071.</li>
+<li>Leake MC et al. (2006) Stoichiometry and turnover in single, functioning membrane protein complexes. <i>Nature</i> 443:355–358.</li>
+<li>Lele PP, Hosu BG, Berg HC (2013) Dynamics of mechanosensing in the bacterial flagellar motor. <i>PNAS</i> 110:11839–11844.</li>
+<li>Chen X, Berg HC (2000) Torque-speed relationship of the flagellar rotary motor of <i>E. coli</i>. <i>Biophys. J.</i> 78:1036–1041.</li>
+<li>Magariyama Y et al. (1994) Very fast flagellar rotation. <i>Nature</i> 371:752.</li>
+<li>Chang Y et al. (2020) Molecular mechanism for rotational switching of the bacterial flagellar motor. <i>Nat. Struct. Mol. Biol.</i> 27:1041–1047.</li>
+<li>Carroll BL et al. (2020) The flagellar motor of <i>Vibrio alginolyticus</i> undergoes major structural remodeling during rotational switching. <i>eLife</i> 9:e61446.</li>
+<li>Welch M et al. (1993) Phosphorylation-dependent binding of a signal molecule to the flagellar switch of bacteria. <i>PNAS</i> 90:8787–8791.</li>
+<li>Yonekura K, Maki-Yonekura S, Namba K (2003) Complete atomic model of the bacterial flagellar filament by electron cryomicroscopy. <i>Nature</i> 424:643–650.</li>
+<li>Samatey FA et al. (2004) Structure of the bacterial flagellar hook and implication for the molecular universal joint mechanism. <i>Nature</i> 431:1062–1068.</li>
+<li>Johnson S et al. (2021) Molecular structure of the intact bacterial flagellar basal body. <i>Nat. Microbiol.</i> 6:712–721.</li>
+<li>Minamino T, Namba K (2008) Distinct roles of the FliI ATPase and proton motive force in bacterial flagellar protein export. <i>Nature</i> 451:485–488.</li>
+<li>Paul K et al. (2008) Energy source of flagellar type III export. <i>Nature</i> 451:489–492.</li>
+</ol>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const TAU=Math.PI*2;
+const P={
+filament:{n:'Filament',m:'FliC (flagellin), about 20,000 copies, capped by FliD; about 20 nm wide',mv:'Rotor: turns',t:'The propeller: a hollow tube of 11 rows of flagellin, up to about 10 µm long, coiled into a helix a few µm in pitch. It grows at the tip: new flagellin subunits travel up its narrow inner channel and are added under the FliD cap. Turning counterclockwise, its left-handed helix pushes water backwards and the cell swims forward.',s:'Yonekura, Maki-Yonekura & Namba 2003'},
+hook:{n:'Hook',m:'FlgE, about 120 copies, about 55 nm long',mv:'Rotor: turns',t:'A flexible universal joint. It passes torque from the rod to the filament even when the two axes are not lined up, the same job a cardan joint does on a drive shaft.',s:'Samatey et al. 2004'},
+lring:{n:'L-ring',m:'FlgH, in the outer membrane',mv:'Fixed bushing',t:'A bushing in the outer membrane. It does not turn: the rod spins inside it. Together with the P-ring it keeps the hole sealed so the cell does not leak while the shaft rotates.',s:'Johnson et al. 2021'},
+pring:{n:'P-ring',m:'FlgI, in the peptidoglycan cell wall',mv:'Fixed bushing',t:'A second bushing, seated in the cell wall. It keeps the rod centred as it spins hundreds of times per second.',s:'Johnson et al. 2021'},
+rod:{n:'Rod (drive shaft)',m:'FlgB, FlgC, FlgF, FlgG',mv:'Rotor: turns',t:'A rigid hollow shaft across the periplasm. It carries torque from the MS-ring to the hook, and its hollow core doubles as the channel through which the outer parts are exported and built.',s:'Johnson et al. 2021'},
+msring:{n:'MS-ring',m:'FliF, about 34 copies, in the inner membrane',mv:'Rotor: turns',t:'The rotor mounting plate. It holds the C-ring below and the rod above, and the export gate sits in its centre.',s:'Johnson et al. 2021'},
+stator:{n:'Stator unit',m:'MotA₅B₂, up to about 11 per motor',mv:'Engine: frame fixed, MotA ring turns',t:'The engine. Five MotA form a ring around two MotB. MotB’s tail binds the peptidoglycan cell wall, so the unit is held like an engine bolted to the chassis. Protons pass Asp32 on MotB, and each one lets the MotA ring turn a step that pushes the rotor. A plug keeps the channel shut until the unit docks on a motor, and units are added under heavy load and released when it eases. The cutaway shows the six units in the back half.',s:'Santiveri et al. 2020; Deme et al. 2020; Hosking et al. 2006; Lele, Hosu & Berg 2013'},
+cring:{n:'C-ring (rotor and switch)',m:'FliG, FliM, FliN; about 45 nm across',mv:'Rotor: turns',t:'The gear wheel the stators push on. FliG along the top edge carries the charged residues MotA acts on. FliM and FliN form the switch: when CheY-P binds, the ring remodels, FliG engages the other side of MotA, and the rotor reverses within milliseconds.',s:'Zhou, Lloyd & Blair 1998; Carroll et al. 2020; Chang et al. 2020'},
+export:{n:'Export machine',m:'FlhA, FlhB, FliP, FliQ, FliR; ATPase FliI with FliH and FliJ',mv:'Builder',t:'The motor’s own construction crane. Unfolded subunits for the rod, hook and filament are fed through this gate and up the hollow core, so the outer parts are assembled from the inside out. It runs mainly on the proton motive force, with the ATPase helping to load cargo.',s:'Minamino & Namba 2008; Paul et al. 2008'},
+chey:{n:'CheY-P',m:'Phosphorylated CheY, the steering signal',mv:'Signal',t:'Messenger from the chemoreceptors. When conditions are getting worse, more CheY-P binds FliM and switches the motor clockwise. The filament bundle flies apart, the cell tumbles, and it sets off in a new random direction. Watch the inset in the top corner.',s:'Welch et al. 1993'}
+};
+const st={play:!matchMedia('(prefers-reduced-motion: reduce)').matches,run:true,prot:true,en:false,v:.12,sel:'stator'};
+// palette from CSS, so both themes work
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const KEYS='out peri cyto head tail lps pg fg fm fn ms rodc hook fil lat mota motb pgbd fix exp flii pr chy ink bg mut line'.split(' ');
+const C={};
+const readPal=()=>{for(const k of KEYS){probe.style.color=`var(--${k})`;const t=getComputedStyle(probe).color,m=(t.match(/[\d.]+/g)||['0','0','0']).map(Number);C[k]=t.startsWith('color(')?m.slice(0,3).map(v=>v*255):m.slice(0,3)}};
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const rgb=(c,a=1)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+const BK=[0,0,0],WT=[255,255,255];
+const ease=x=>x<.5?2*x*x:1-((-2*x+2)**2)/2;
+// side view canvas
+const cv=$('cv'),g=cv.getContext('2d');
+let W=0,H=0,dpr=1,s=3,x0=0,y0=0,ML=62,LW=100,bgL=null,pgL=null,inset=null,labHit=[],XMIN=-30,XMAX=30;
+const X=x=>x0+x*s,Y=y=>y0+y*s;
+const bandCol=y=>y<0?C.out:y<5?C.tail:y<30?C.peri:y<35?C.tail:C.cyto;
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const halo=(q,t,x,y,col,bgc)=>{q.lineJoin='round';q.lineWidth=4;q.strokeStyle=rgb(bgc);q.strokeText(t,x,y);q.fillStyle=rgb(col);q.fillText(t,x,y)};
+const layer=()=>{const c=document.createElement('canvas');c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);const q=c.getContext('2d');q.setTransform(dpr,0,0,dpr,0,0);return[c,q]};
+const RG=[[['Outside'],-26],[['Outer','membrane'],2.5],[['Cell wall'],10.6],[['Periplasm'],20.5],[['Inner','membrane'],32.5],[['Cytoplasm'],52]];
+// hook and filament centrelines (nm)
+const HP=[[0,-1],[0,-26],[13,-34],[14,-56]];
+const hookPts=[];for(let i=0;i<=40;i++){const t=i/40,u=1-t,a=u*u*u,b=3*u*u*t,c=3*u*t*t,d=t*t*t;hookPts.push([a*HP[0][0]+b*HP[1][0]+c*HP[2][0]+d*HP[3][0],a*HP[0][1]+b*HP[1][1]+c*HP[2][1]+d*HP[3][1]])}
+const fdl=Math.hypot(1,22),filPts=[];for(let d=0;d<=80;d+=2)filPts.push([14+d/fdl,-56-22*d/fdl]);
+const fx=y=>14+(-56-y)/22;
+const hookAt=y=>hookPts.reduce((b,p)=>Math.abs(p[1]-y)<Math.abs(b[1]-y)?p:b);
+const ha=hookAt(-40);
+const RL=[[['Filament'],-96,fx(-96)+10.4,-96,'filament'],[['Hook'],-40,ha[0]+9.3,-40,'hook'],[['L-ring'],2.7,11.2,2.7,'lring'],[['P-ring'],11.1,10.9,11.1,'pring'],[['Rod'],18,3.7,18,'rod'],[['MS-ring'],26,8.6,26,'msring'],[['Stator','MotA₅B₂'],34.6,28.2,34.6,'stator'],[['C-ring','(switch)'],50,24.8,50,'cring'],[['Export','machine'],62,5.2,59.3,'export'],[['CheY-P'],69.5,0,0,'chey']];
+let bgp=[],chy=[];
+const layout=()=>{W=cv.clientWidth;H=cv.clientHeight;if(!W||!H)return;dpr=Math.min(2,window.devicePixelRatio||1);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+LW=Math.max(92,Math.min(140,W*.26));ML=W<420?62:76;s=Math.min((W-ML-LW)/57,(H-10)/184);x0=ML+28*s;y0=(H-184*s)/2+112*s;
+XMIN=(8-x0)/s;XMAX=(W-LW-6-x0)/s;
+const iw=Math.min(200,X(3)-16);inset=iw>=100?{x:8,y:8,w:iw,h:iw*.8}:null;
+seed=5;bgp=[];for(let i=0;i<22;i++){const cyt=i>=19,lo=!cyt&&i%4===0;bgp.push({x:XMIN+17+rnd()*(XMAX-XMIN-20),y:cyt?40+rnd()*26:lo?6+rnd()*2.4:13.8+rnd()*15,f:.5+rnd(),o:rnd()*6})}
+chy=[];for(let i=0;i<9;i++){const bx=XMIN+15+rnd()*(XMAX-XMIN-19),by=63.5+rnd()*6;chy.push({x:bx,y:by,bx,by,o:rnd()*6})}
+build()};
+const build=()=>{seed=11;let q;[bgL,q]=layer();
+q.fillStyle=rgb(C.out);q.fillRect(0,0,W,Y(0)+1);q.fillStyle=rgb(C.peri);q.fillRect(0,Y(5),W,Y(30)-Y(5));q.fillStyle=rgb(C.cyto);q.fillRect(0,Y(35),W,H-Y(35));
+q.strokeStyle=rgb(C.lps);q.fillStyle=rgb(C.lps);q.lineWidth=Math.max(.8,.22*s);
+for(let px=s*.8;px<W;px+=2.4*s){let xx=px;const top=-(3.2+rnd()*2);q.beginPath();q.moveTo(xx,Y(0));for(let y=-.8;y>top;y-=.8){xx+=(rnd()-.5)*.9*s;q.lineTo(xx,Y(y))}q.stroke();q.beginPath();q.arc(xx,Y(top),.5*s,0,TAU);q.fill()}
+const bil=y=>{q.fillStyle=rgb(C.tail);q.fillRect(0,Y(y),W,5*s);q.strokeStyle=rgb(mix(C.tail,C.head,.55));q.lineWidth=Math.max(.6,.17*s);q.beginPath();
+for(let px=s*.6;px<W;px+=1.25*s){const w=(rnd()-.5)*.4*s;q.moveTo(px,Y(y+1.1));q.lineTo(px+w,Y(y+2.4));q.moveTo(px-w,Y(y+2.6));q.lineTo(px,Y(y+3.9))}q.stroke();
+q.fillStyle=rgb(C.head);q.beginPath();const r=.6*s;for(let px=s*.6;px<W;px+=1.25*s){for(const yy of[y+.6,y+4.4]){q.moveTo(px+r,Y(yy));q.arc(px,Y(yy),r,0,TAU)}}q.fill()};
+bil(0);bil(30);
+const sy=Y(69.8);q.strokeStyle=rgb(C.ink);q.lineWidth=2;q.beginPath();q.moveTo(8,sy);q.lineTo(8+10*s,sy);q.moveTo(8,sy-4);q.lineTo(8,sy+4);q.moveTo(8+10*s,sy-4);q.lineTo(8+10*s,sy+4);q.stroke();
+q.font='500 11px Inter,system-ui,sans-serif';q.textBaseline='middle';q.textAlign='left';halo(q,'10 nm',8,sy-11,C.ink,C.cyto);
+[pgL,q]=layer();q.strokeStyle=rgb(C.pg);q.fillStyle=rgb(C.pg);q.lineWidth=Math.max(1,.45*s);q.beginPath();
+for(const y of[9.4,11.8]){q.moveTo(0,Y(y));q.lineTo(W,Y(y))}let o=0;for(let px=s;px<W;px+=3*s){o^=1;q.moveTo(px+o*1.5*s,Y(9.4));q.lineTo(px+o*1.5*s,Y(11.8))}q.stroke();
+q.beginPath();const r=.55*s;for(let px=0;px<W;px+=1.4*s){for(const y of[9.4,11.8]){q.moveTo(px+r,Y(y));q.arc(px,Y(y),r,0,TAU)}}q.fill()};
+const capPath=(x1,y1,x2,y2,r)=>{r=Math.min(r,(x2-x1)/2,(y2-y1)/2);g.beginPath();g.moveTo(x1+r,y1);g.arcTo(x2,y1,x2,y2,r);g.arcTo(x2,y2,x1,y2,r);g.arcTo(x1,y2,x1,y1,r);g.arcTo(x1,y1,x2,y1,r);g.closePath()};
+const fog=z=>Math.min(.6,Math.max(0,-z)/40);
+const drawItem=it=>{const z=it[0],f=fog(z);
+if(it[1]===0){const[, ,x,y,r,ck,part]=it,col=mix(C[ck],bandCol(y),f),px=X(x),py=Y(y),pr=r*s;g.beginPath();g.arc(px,py,pr,0,TAU);g.fillStyle=rgb(col);g.fill();
+const sl=st.sel===part;g.lineWidth=sl?1.6:Math.max(.5,.11*pr);g.strokeStyle=sl?rgb(C.ink):rgb(mix(col,BK,.42));g.stroke();
+if(pr>2.4){g.beginPath();g.arc(px-.32*pr,py-.36*pr,.38*pr,0,TAU);g.fillStyle=rgb(WT,.26*(1-f));g.fill()}}
+else if(it[1]===1){const[, ,x,y1,y2,hw,ck,part]=it,col=mix(C[ck],bandCol((y1+y2)/2),f),sl=st.sel===part;capPath(X(x-hw),Y(y1),X(x+hw),Y(y2),hw*s);g.fillStyle=rgb(col);g.fill();g.lineWidth=sl?1.6:.8;g.strokeStyle=sl?rgb(C.ink):rgb(mix(col,BK,.42));g.stroke();
+if(hw*s>2.5){g.fillStyle=rgb(WT,.22*(1-f));capPath(X(x-hw*.62),Y(y1+hw*.5),X(x-hw*.22),Y(y2-hw*.5),hw*.2*s);g.fill()}}
+else{const[, ,xa,ya,xb,yb,w,ck,part]=it,col=mix(C[ck],bandCol(ya),f);g.strokeStyle=st.sel===part?rgb(C.ink):rgb(col);g.lineWidth=w*s;g.lineCap='round';g.beginPath();g.moveTo(X(xa),Y(ya));g.lineTo(X(xb),Y(yb));g.stroke()}};
+const tube=(pts,R,ck,sp,tw,part,th)=>{const pp=pts.map(([x,y])=>[X(x),Y(y)]),n=[],L=[0];
+for(let i=0;i<pp.length;i++){const a=pp[Math.max(0,i-1)],b=pp[Math.min(pp.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;n.push([-dy/l,dx/l]);if(i)L.push(L[i-1]+Math.hypot(pp[i][0]-pp[i-1][0],pp[i][1]-pp[i-1][1]))}
+const col=C[ck],Rp=R*s,sl=st.sel===part;
+const path=off=>{g.beginPath();pp.forEach((p,i)=>{const x=p[0]+n[i][0]*off,y=p[1]+n[i][1]*off;i?g.lineTo(x,y):g.moveTo(x,y)})};
+g.lineCap='butt';g.lineJoin='round';path(0);g.strokeStyle=sl?rgb(C.ink):rgb(mix(col,BK,.45));g.lineWidth=2*Rp+(sl?3.5:1.8);g.stroke();g.strokeStyle=rgb(col);g.lineWidth=2*Rp;g.stroke();
+path(Rp*.52);g.strokeStyle=rgb(mix(col,BK,.25));g.lineWidth=Rp*.9;g.stroke();path(-Rp*.5);g.strokeStyle=rgb(mix(col,WT,.28));g.lineWidth=Rp*.45;g.stroke();
+const tot=L[L.length-1],step=sp*s;let i=0;
+for(let d=step*.5,m=0;d<tot;d+=step,m++){while(i<L.length-2&&L[i+1]<d)i++;const f=Math.min(1,(d-L[i])/((L[i+1]-L[i])||1)),px=pp[i][0]+(pp[i+1][0]-pp[i][0])*f,py=pp[i][1]+(pp[i+1][1]-pp[i][1])*f,nx=n[i][0],ny=n[i][1];
+for(let j=0;j<11;j++){const a=th+j*TAU/11+m*tw,c=Math.cos(a);if(c<.1)continue;const o=Rp*.8*Math.sin(a);g.fillStyle=rgb(mix(col,C.lat,.12+.42*c));g.beginPath();g.arc(px+nx*o,py+ny*o,Math.max(.7,.78*s*(.5+.5*c)),0,TAU);g.fill()}}};
+const proton=(x,y,a=1)=>{const px=X(x),py=Y(y),r=Math.max(3.4,.9*s);g.globalAlpha=a;g.fillStyle=rgb(C.pr);g.beginPath();g.arc(px,py,r,0,TAU);g.fill();g.strokeStyle='#fff';g.lineWidth=1.3;g.beginPath();g.moveTo(px-r*.55,py);g.lineTo(px+r*.55,py);g.moveTo(px,py-r*.55);g.lineTo(px,py+r*.55);g.stroke();g.globalAlpha=1};
+const SK=[0,6].map(k=>{const b=Math.PI/2+k*TAU/11;return{k,xs:23.8*Math.sin(b),sd:k?-1:1}});
+const mov=Array.from({length:30},()=>({on:false}));
+// state
+let th=0,ph=0,p=0,e=0,rho=0,last=performance.now();const lastS=[0,0];
+const draw=(now,dt)=>{if(!W)return;g.setTransform(dpr,0,0,dpr,0,0);g.drawImage(bgL,0,0,W,H);
+const items=[],Rg=18+4*e,Rm=21+2.5*e,Rn=22.3+2.5*e;
+const msk=(y,z)=>z<-2.5&&((y>-.3&&y<5.3)||(y>29.7&&y<35.3));
+const B=(x,y,z,r,ck,part)=>{if(!msk(y,z))items.push([z,0,x,y,r,ck,part])};
+const ring=(R,y,n,a0,r,ck,part)=>{for(let i=0;i<n;i++){const a=a0+i*TAU/n,c=Math.cos(a);if(c>.06)continue;B(R*Math.sin(a),y,R*c,r,ck,part)}};
+for(let i=0;i<34;i++){const a=th+i*TAU/34,c=Math.cos(a);if(c>.06)continue;const sn=Math.sin(a);B(Rg*sn,37.6,Rg*c,2.1,'fg','cring');B(Rm*sn,43.4,Rm*c,2.2,'fm','cring');B(Rm*sn,47.7,Rm*c,2.2,'fm','cring');for(const y of[51.9,56.2,60.5])B(Rn*sn,y,Rn*c,2.2,'fn','cring')}
+ring(12.6,32.5,34,th,1.9,'ms','msring');ring(9.2,32.5,26,th+.1,1.7,'ms','msring');ring(8.4,28.4,26,th,1.6,'ms','msring');ring(6.8,25.5,22,th,1.6,'ms','msring');
+ring(9.6,1.4,26,.06,1.45,'fix','lring');ring(9.6,4,26,.06,1.45,'fix','lring');ring(9.2,9.8,26,0,1.55,'fix','pring');ring(9.2,12.4,26,0,1.55,'fix','pring');
+ring(5.6,42.4,9,.2,2.25,'exp','export');B(0,27.2,0,1.7,'exp','export');B(-1.5,30.2,-.5,1.6,'exp','export');B(1.5,30.2,-.5,1.6,'exp','export');
+items.push([-.4,2,0,45,0,57,1.1,'exp','export'],[-1,2,-3.4,60.4,-19.8,62.4,.9,'exp','export'],[-1,2,3.4,60.4,19.8,62.4,.9,'exp','export']);ring(3,59.3,6,.3,1.9,'flii','export');
+for(let k=0;k<11;k++){const b=Math.PI/2+k*TAU/11,xs=23.8*Math.sin(b),zs=23.8*Math.cos(b);if(zs>1)continue;const deep=zs<-2.5,q=p+k*.37,fl=Math.floor(q),phi=-(fl+ease(q-fl))*Math.PI/5;
+items.push([zs-.6,1,xs-.75,12.4,deep?29.6:34.6,.5,'motb','stator'],[zs-.6,1,xs+.75,12.4,deep?29.6:34.6,.5,'motb','stator']);B(xs,11,zs-.3,2.4,'pgbd','stator');
+for(let j=0;j<5;j++){const la=phi+j*TAU/5;items.push([zs+2.4*Math.cos(la),1,xs+2.4*Math.sin(la),deep?35.4:29.3,39.6,1.75,'mota','stator'])}}
+items.sort((a,b)=>a[0]-b[0]);let ix=0;for(;ix<items.length&&items[ix][0]<-2.5;ix++)drawItem(items[ix]);
+g.drawImage(pgL,0,0,W,H);for(;ix<items.length;ix++)drawItem(items[ix]);
+// rod
+const rg=g.createLinearGradient(X(-3.5),0,X(3.5),0),rc=C.rodc;rg.addColorStop(0,rgb(mix(rc,BK,.3)));rg.addColorStop(.35,rgb(mix(rc,WT,.25)));rg.addColorStop(1,rgb(mix(rc,BK,.38)));
+g.fillStyle=rg;g.fillRect(X(-3.5),Y(-1.5),7*s,26*s);g.lineWidth=st.sel==='rod'?2:1;g.strokeStyle=st.sel==='rod'?rgb(C.ink):rgb(mix(rc,BK,.45));g.strokeRect(X(-3.5),Y(-1.5),7*s,26*s);
+for(let j=0;j<6;j++){const a=th+j*TAU/6,c=Math.cos(a);if(c<=0)continue;const xx=X(3.2*Math.sin(a));g.strokeStyle=rgb(WT,.35*c);g.lineWidth=1.2;g.beginPath();g.moveTo(xx,Y(-1));g.lineTo(xx,Y(24));g.stroke()}
+tube(hookPts,9,'hook',2.6,.25,'hook',th);tube(filPts,10,'fil',2.4,.18,'filament',th);
+// protons
+if(st.prot){const T=now/1000;for(const b of bgp)proton(b.x+.9*Math.sin(T*b.f+b.o),b.y+.7*Math.cos(T*b.f*1.3+b.o));
+for(const m of mov){if(!m.on)continue;const f=(now-m.t0)/900;if(f>=1){m.on=false;continue}let x,y;
+if(f<.25){const u=f/.25;x=m.xs+m.sd*4*(1-u);y=23.5+6*u}else if(f<.75){const u=(f-.25)/.5;x=m.xs;y=29.5+8*u}else{const u=(f-.75)/.25;x=m.xs+m.sd*3.5*u;y=37.5+4*u}
+proton(x,y,f>.8?(1-f)/.2:1)}}
+// CheY-P
+const T=now/1000,bindT=[[-1,46],[-1,51.5],[-1,57],[1,46],[1,51.5],[1,57]];
+chy.forEach((c,i)=>{const[tx,ty]=(!st.run&&i<6)?[bindT[i][0]*(Rn+2.3),bindT[i][1]]:[c.bx+2*Math.sin(T*.6+c.o),c.by+1.2*Math.cos(T*.5+c.o)];const k=1-Math.exp(-dt*3);c.x+=(tx-c.x)*k;c.y+=(ty-c.y)*k;
+g.beginPath();g.arc(X(c.x),Y(c.y),Math.max(4,1.6*s),0,TAU);g.fillStyle=rgb(C.chy);g.fill();g.lineWidth=st.sel==='chey'?1.8:1;g.strokeStyle=st.sel==='chey'?rgb(C.ink):rgb(mix(C.chy,BK,.4));g.stroke()});
+// energy path
+if(st.en){const pts=[[12,18],[23.8,31],[19.5,38.4],[9,33],[0,12],[7,-32],[17.5,-92]];g.setLineDash([7,6]);g.lineDashOffset=-(now/70)%13;g.strokeStyle=rgb(C.ink);g.lineWidth=2.4;g.lineJoin='round';g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke();g.setLineDash([]);
+g.font='600 12px Inter,sans-serif';g.textAlign='center';g.textBaseline='middle';[0,1,2,3,5,6].forEach((pi,n)=>{const[x,y]=pts[pi];g.beginPath();g.arc(X(x),Y(y),9.5,0,TAU);g.fillStyle=rgb(C.ink);g.fill();g.fillStyle=rgb(C.bg);g.fillText(n+1,X(x),Y(y)+.5)})}
+// region labels
+const fr=W<420?11:12;g.font=`500 ${fr}px Inter,system-ui,sans-serif`;g.textAlign='left';g.textBaseline='middle';
+for(const[l,y]of RG){const lh=fr*1.15,yb=Y(y)-(l.length-1)*lh/2;l.forEach((t,i)=>halo(g,t,6,yb+i*lh,C.mut,bandCol(y)))}
+// part labels
+g.font='500 13px Inter,system-ui,sans-serif';g.textAlign='right';labHit=[];
+for(const[l,y,ax,ay,part]of RL){const lh=15,ys=Y(y),tw=Math.max(...l.map(t=>g.measureText(t).width)),tx=W-8-tw,yb=ys-(l.length-1)*lh/2;
+if(ax){g.strokeStyle=rgb(C.mut);g.lineWidth=1;g.beginPath();g.moveTo(X(ax)+2,Y(ay));g.lineTo(tx-6,ys);g.stroke();g.fillStyle=rgb(C.mut);g.beginPath();g.arc(X(ax)+2,Y(ay),2,0,TAU);g.fill()}
+else{g.beginPath();g.arc(tx-10,ys,4.5,0,TAU);g.fillStyle=rgb(C.chy);g.fill()}
+l.forEach((t,i)=>halo(g,t,W-8,yb+i*lh,st.sel===part?C.ink:C.ink,bandCol(y)));
+if(st.sel===part){g.fillStyle=rgb(C.ink);g.fillRect(tx,yb+(l.length-1)*lh+9,tw,2)}
+labHit.push([tx-14,ys-l.length*lh/2-4,W,ys+l.length*lh/2+4,part])}
+// inset: whole cell
+if(inset){const{x,y,w,h}=inset;g.save();capPath(x,y,x+w,y+h,10);g.fillStyle=rgb(mix(C.out,C.bg,.55),.94);g.fill();g.strokeStyle=rgb(C.line);g.lineWidth=1;g.stroke();g.clip();
+const cx=x+w*.62,cy=y+h*.42,Lc=w*.36,Hc=Lc*.46,E=ease(Math.min(1,Math.max(0,e)));
+const runB=[0,1,2,3].map(k=>[cx-Lc/2+2,cy+(k-1.5)*Hc*.1,Math.PI+(k-1.5)*.05,w*.6]),tumB=[[cx-Lc*.15,cy-Hc/2,-2.2,w*.3],[cx+Lc*.2,cy-Hc/2,-1.1,w*.3],[cx-Lc*.25,cy+Hc/2,2.3,w*.3],[cx+Lc*.18,cy+Hc/2,1.2,w*.3]];
+g.strokeStyle=rgb(C.fil);g.lineWidth=1.6;g.lineCap='round';
+runB.forEach((r,k)=>{const t=tumB[k],bx=r[0]+(t[0]-r[0])*E,by=r[1]+(t[1]-r[1])*E,an=r[2]+(t[2]-r[2])*E,Lf=r[3]+(t[3]-r[3])*E,ca=Math.cos(an),sa=Math.sin(an),A=w*.045,lam=w*.2;g.beginPath();
+for(let u=0;u<=Lf;u+=2){const lat=A*Math.min(1,u/(Lf*.2))*Math.sin(TAU*u/lam-ph+k*.4*E),px=bx+ca*u-sa*lat,py=by+sa*u+ca*lat;u?g.lineTo(px,py):g.moveTo(px,py)}g.stroke()});
+capPath(cx-Lc/2,cy-Hc/2,cx+Lc/2,cy+Hc/2,Hc/2);g.fillStyle=rgb(mix(C.cyto,C.head,.28));g.fill();g.strokeStyle=rgb(C.head);g.lineWidth=1.6;g.stroke();
+g.font='500 11px Inter,system-ui,sans-serif';g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle=rgb(C.mut);g.fillText('Whole cell, zoomed out',x+8,y+h-22);g.fillStyle=rgb(C.ink);g.fillText(e<.5?'Run: flagella bundle up':'Tumble: bundle flies apart',x+8,y+h-8);g.restore()}};
+const hit=(px,py)=>{for(const[a,b,c,d,part]of labHit)if(px>=a&&px<=c&&py>=b&&py<=d)return part;
+if(inset&&px<inset.x+inset.w&&py<inset.y+inset.h)return null;
+const mx=(px-x0)/s,my=(py-y0)/s,ax=Math.abs(mx);
+if(chy.some(c=>Math.hypot(c.x-mx,c.y-my)<3.2))return'chey';
+if(my<-54&&Math.abs(mx-fx(my))<12)return'filament';
+if(my<=-1&&my>=-58&&hookPts.some(([hx,hy])=>Math.hypot(hx-mx,hy-my)<10.5))return'hook';
+if(my>=-1&&my<=6.5&&ax>=4&&ax<=12.5)return'lring';
+if(my>=7.5&&my<=14&&ax>=4&&ax<=12)return'pring';
+if(ax<5&&my>=-1.5&&my<=24.5)return'rod';
+if(ax>=18.5&&ax<=29&&my>=8&&my<=40.5)return'stator';
+if(my>=22&&my<=36&&ax<15)return'msring';
+if(ax<11&&my>=39&&my<=64)return'export';
+if(my>=35&&my<=64.5&&ax<27.5)return'cring';
+return null};
+const pos=ev=>{const r=cv.getBoundingClientRect();return[ev.clientX-r.left,ev.clientY-r.top]};
+cv.addEventListener('click',ev=>{const h=hit(...pos(ev));if(h)show(h)});
+cv.addEventListener('pointermove',ev=>{cv.style.cursor=hit(...pos(ev))?'pointer':'default'});
+// top view
+const tv=$('tv'),SC=[];for(let i=0;i<11;i++){const b=-Math.PI/2+i*TAU/11;SC.push([200+140*Math.cos(b),200+140*Math.sin(b),Math.cos(b),Math.sin(b)])}
+tv.innerHTML=`<circle cx="200" cy="200" r="197" class="tvbg"/><circle id="cr" cx="200" cy="200" r="117" class="crT"/><g id="teeth"></g><circle cx="200" cy="200" r="62" class="msT"/><circle cx="200" cy="200" r="13" class="rodT"/><line id="rodm" x1="200" y1="200" class="rodm"/>`+
+SC.map((c,i)=>`<g transform="translate(${c[0].toFixed(1)} ${c[1].toFixed(1)})"><circle r="28" class="sbg"/><g id="tl${i}">${'<circle r="7.5" class="lobe"/>'.repeat(5)}</g><circle cx="-3.6" r="3" class="motb"/><circle cx="3.6" r="3" class="motb"/><circle id="tf${i}" r="4.2" class="flash" opacity="0"/></g>`).join('')+`<g id="ctc"></g><g id="tlab"></g>`;
+const mk=(id,n,cls,r)=>{const q=$(id);q.innerHTML=Array.from({length:n},()=>`<circle class="${cls}" r="${r}"/>`).join('');return[...q.children]};
+const teeth=mk('teeth',34,'tooth',5.5),ctc=mk('ctc',11,'contact',5);
+const TL=SC.map((_,i)=>[...$('tl'+i).children]),TF=SC.map((_,i)=>$('tf'+i)),fl=SC.map(()=>0),lastT=SC.map(()=>0);
+const txt=(t,x,y,f)=>`<text x="${x}" y="${(y+f*.35).toFixed(1)}" font-size="${f.toFixed(1)}" class="lab" text-anchor="middle">${t}</text>`;
+const rsT=()=>{const k=Math.min(tv.clientWidth/400,tv.clientHeight/400)||1,f=13/k;$('tlab').innerHTML=txt('Stator: MotA ring around MotB',200,16,f)+txt('C-ring with FliG teeth',200,296,f)};
+const ro=new ResizeObserver(()=>{layout();rsT()});ro.observe(cv);ro.observe(tv);
+const frame=now=>{const dt=Math.min(.05,(now-last)/1000);last=now;e+=((st.run?0:1)-e)*(1-Math.exp(-dt*4));const R=117+46*e;
+if(st.play){const w=TAU*st.v*dt,sg=st.run?1:-1;th+=sg*w;ph+=sg*w;rho-=sg*w;p+=w*(R/23)/(Math.PI/5);
+SK.forEach((o,k)=>{const n=Math.floor(p+o.k*.37);if(n!==lastS[k]){lastS[k]=n;if(st.prot){const m=mov.find(m=>!m.on);if(m)Object.assign(m,{on:true,t0:now,xs:o.xs,sd:o.sd})}}});
+SC.forEach((_,i)=>{const n=Math.floor(p+i*.37);if(n!==lastT[i]){lastT[i]=n;fl[i]=1}fl[i]=Math.max(0,fl[i]-dt*2.5)})}
+draw(now,dt);
+$('cr').setAttribute('r',R.toFixed(1));
+teeth.forEach((t,i)=>{const q=rho+i*TAU/34;t.setAttribute('cx',(200+R*Math.cos(q)).toFixed(1));t.setAttribute('cy',(200+R*Math.sin(q)).toFixed(1))});
+$('rodm').setAttribute('x2',(200+11*Math.cos(rho)).toFixed(1));$('rodm').setAttribute('y2',(200+11*Math.sin(rho)).toFixed(1));
+SC.forEach((c,i)=>{const q=p+i*.37,fi=(Math.floor(q)+ease(q-Math.floor(q)))*Math.PI/5;TL[i].forEach((el,j)=>{const z=fi+j*1.2566;el.setAttribute('cx',(16*Math.cos(z)).toFixed(1));el.setAttribute('cy',(16*Math.sin(z)).toFixed(1))});TF[i].setAttribute('opacity',fl[i].toFixed(2));
+const off=-23+46*e;ctc[i].setAttribute('cx',(c[0]+off*c[2]).toFixed(1));ctc[i].setAttribute('cy',(c[1]+off*c[3]).toFixed(1))});
+requestAnimationFrame(frame)};
+// ui
+function show(k){st.sel=k;const d=P[k];$('iname').textContent=d.n;$('imeta').textContent=d.m;const mv=$('imove');mv.textContent=d.mv;mv.className=d.mv.startsWith('Fixed')?'fixed':d.mv.startsWith('Engine')?'stat':'';$('itxt').textContent=d.t;$('isrc').textContent='Source: '+d.s;
+document.querySelectorAll('#chips button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===k))}
+$('chips').innerHTML=Object.keys(P).map(k=>`<button data-p="${k}" aria-pressed="false">${P[k].n.replace(/ \(.*\)/,'')}</button>`).join('');
+$('chips').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)show(b.dataset.p)});
+const setDir=r=>{st.run=r;$('run').setAttribute('aria-pressed',r);$('tum').setAttribute('aria-pressed',!r);
+$('stat').textContent=r?'Run: MotA meets FliG on the ring’s outer edge, so the rotor turns counterclockwise.':'Tumble: CheY-P bound, C-ring widened, FliG meets MotA’s far side, so the rotor turns clockwise.'};
+$('run').onclick=()=>setDir(true);$('tum').onclick=()=>setDir(false);
+const setPlay=v=>{st.play=v;$('play').textContent=v?'Pause':'Play';$('play').setAttribute('aria-pressed',!v)};
+$('play').onclick=()=>setPlay(!st.play);
+$('tp').onclick=()=>{st.prot=!st.prot;$('tp').setAttribute('aria-pressed',st.prot)};
+$('te').onclick=()=>{st.en=!st.en;$('te').setAttribute('aria-pressed',st.en)};
+const sp=()=>{st.v=+$('spd').value;$('spdv').textContent=`Speed shown: ${st.v.toFixed(2)} turns/s (a real motor does 100 to 300)`};
+$('spd').oninput=sp;
+const theme=()=>{readPal();layout()};
+new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
+document.fonts&&document.fonts.ready.then(()=>layout());
+readPal();sp();setDir(true);setPlay(st.play);show('stator');layout();rsT();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
