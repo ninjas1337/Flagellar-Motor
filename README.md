@@ -2,7 +2,9 @@
 
 An interactive cutaway of the proton-driven rotary motor that turns the flagellum of *E. coli*.
 
-**Open `index.html` in any browser** (no build step, no dependencies). To publish it, turn on GitHub Pages for this repository (Settings → Pages → deploy from branch `main`, folder `/`).
+**▶ Live model: [ninjas1337.github.io/Flagellar-Motor](https://ninjas1337.github.io/Flagellar-Motor/)**
+
+You can also open `index.html` locally in any browser: no build step, no dependencies.
 
 ## What it shows
 
